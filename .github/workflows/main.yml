@@ -18,7 +18,7 @@ jobs:
           echo "Unpacking: $ZIP_FILE"
           unzip -o "$ZIP_FILE" -x ".github/*"
 
-      - name: Patch TiltSensorState.kt
+      - name: Inspect and patch TiltSensorState.kt
         run: |
           python3 - <<'EOF'
           from pathlib import Path
@@ -26,14 +26,21 @@ jobs:
 
           path = Path("app/src/main/java/com/vitreous/music/ui/glass/TiltSensorState.kt")
           text = path.read_text(encoding="utf-8")
-
-          # Чиним сломанный вызов константы SensorManager и безопасно правим nullable sensorManager
-          text = text.replace("SensorManager?.SENSOR_DELAY_GAME", "SensorManager.SENSOR_DELAY_GAME")
           lines = text.splitlines(keepends=True)
+
+          print("--- TiltSensorState.kt (35..50) ---")
+          for i in range(max(0, 34), min(len(lines), 50)):
+              print(f"{i+1}: {lines[i]}", end="")
+
           if len(lines) >= 42:
-              lines[41] = re.sub(r'\bsensorManager\s*\.', 'sensorManager?.', lines[41])
-              lines[41] = lines[41].replace("sensorManager??.", "sensorManager?.")
-          path.write_text("".join(lines), encoding="utf-8")
+              line = lines[41]
+              # Меняем первое вхождение `имя.` на `имя?.` (кроме `?.`, `!!.` и `SensorManager.`)
+              patched = re.sub(r'\b(?!SensorManager\b)([A-Za-z_][A-Za-z0-9_]*)\s*\.', r'\1?.', line, count=1)
+              patched = patched.replace("??.", "?.")
+              lines[41] = patched
+              path.write_text("".join(lines), encoding="utf-8")
+              print("\n--- Patched line 42 ---")
+              print(patched)
           EOF
 
       - name: Setup JDK 17
