@@ -20,22 +20,20 @@ jobs:
 
       - name: Patch TiltSensorState.kt
         run: |
-          TARGET="app/src/main/java/com/vitreous/music/ui/glass/TiltSensorState.kt"
-          python3 - "$TARGET" <<'EOF'
+          python3 - <<'EOF'
           from pathlib import Path
           import re
 
-          path = Path(r"app/src/main/java/com/vitreous/music/ui/glass/TiltSensorState.kt")
+          path = Path("app/src/main/java/com/vitreous/music/ui/glass/TiltSensorState.kt")
           text = path.read_text(encoding="utf-8")
-          lines = text.splitlines(keepends=True)
 
-          idx = 41  # 0-based для 42-й строки
-          if idx < len(lines):
-              line = lines[idx]
-              patched = re.sub(r'(?<!\?)(?<!\!)(\.)(?=[A-Za-z_])', r'?.', line)
-              lines[idx] = patched
-              path.write_text("".join(lines), encoding="utf-8")
-              print("Patched line 42:", line.rstrip(), "->", patched.rstrip())
+          # Чиним сломанный вызов константы SensorManager и безопасно правим nullable sensorManager
+          text = text.replace("SensorManager?.SENSOR_DELAY_GAME", "SensorManager.SENSOR_DELAY_GAME")
+          lines = text.splitlines(keepends=True)
+          if len(lines) >= 42:
+              lines[41] = re.sub(r'\bsensorManager\s*\.', 'sensorManager?.', lines[41])
+              lines[41] = lines[41].replace("sensorManager??.", "sensorManager?.")
+          path.write_text("".join(lines), encoding="utf-8")
           EOF
 
       - name: Setup JDK 17
